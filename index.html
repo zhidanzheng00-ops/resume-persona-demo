@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>经历人设库 · Demo</title>
+<!--
+  ============================================================
+  经历人设库 Demo（单文件版）
+  - 纯 HTML + CSS + 原生 JS，不需要编译，双击即可打开
+  - 所有示例数据都在下方 <script> 里的 DATA 对象中，改内容只改 DATA
+  - 「AI 分析」是演示：用预设结果模拟，没有真正调用模型
+  - 页面分 4 块：VIEW 1 导入经历 / VIEW 2 经历矩阵 / VIEW 3 人设库 / VIEW 4 生成简历
+  - 用户自己存的人设和改过的分数保存在浏览器 localStorage
+  ============================================================
+-->
+<style>
+  /* ---------- 基础变量 ---------- */
+  :root {
+    --bg: #f6f5f2;
+    --card: #ffffff;
+    --text: #1d1d1b;
+    --muted: #6b6a66;
+    --faint: #9a9893;
+    --border: #e5e3de;
+    --accent: #2c5bd1;
+    --accent-bg: #eaf0fc;
+    --strong: #1b6e41;
+    --strong-bg: #e2f3e8;
+    --mid-bg: #efeeea;
+    --warn: #8a5300;
+    --warn-bg: #fdf1dc;
+    --danger: #b3261e;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+    font-size: 14px; line-height: 1.6;
+  }
+  button {
+    font: inherit; cursor: pointer; border-radius: 8px; padding: 7px 14px;
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+  }
+  button:hover { border-color: #cfccc5; background: #fbfaf8; }
+  button.primary { background: var(--text); color: #fff; border-color: var(--text); }
+  button.primary:hover { background: #3a3a37; }
+  button.link { border: none; background: none; color: var(--accent); padding: 4px 6px; }
+  textarea, input[type=text], select {
+    font: inherit; width: 100%; padding: 9px 11px; border-radius: 8px;
+    border: 1px solid var(--border); background: #fff; color: var(--text);
+  }
+  textarea { resize: vertical; line-height: 1.7; }
+  textarea:focus, input:focus, select:focus { outline: 2px solid var(--accent-bg); border-color: var(--accent); }
+  h1, h2, h3 { font-weight: 600; margin: 0; }
+  h2 { font-size: 20px; }
+  h3 { font-size: 15px; }
+  .muted { color: var(--muted); }
+  .faint { color: var(--faint); font-size: 12px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .between { justify-content: space-between; }
+  .chip { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 6px; background: var(--mid-bg); color: var(--muted); margin: 3px 4px 0 0; }
+  .chip.accent { background: var(--accent-bg); color: var(--accent); }
+  .chip.ok { background: var(--strong-bg); color: var(--strong); }
+  .chip.warn { background: var(--warn-bg); color: var(--warn); }
+  .error { color: var(--danger); font-size: 13px; }
+
+  /* ---------- 顶部导航 ---------- */
+  header { background: var(--card); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+  .head-inner { max-width: 1120px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+  .logo { font-weight: 700; font-size: 16px; white-space: nowrap; }
+  .logo span { color: var(--accent); }
+  nav { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
+  nav button { border: none; background: none; color: var(--muted); padding: 7px 12px; }
+  nav button .n { display: inline-flex; width: 20px; height: 20px; border-radius: 50%; background: var(--mid-bg); font-size: 12px; align-items: center; justify-content: center; margin-right: 6px; }
+  nav button.active { color: var(--text); background: var(--bg); font-weight: 600; }
+  nav button.active .n { background: var(--text); color: #fff; }
+  .demo-badge { font-size: 12px; color: var(--warn); background: var(--warn-bg); padding: 3px 10px; border-radius: 20px; white-space: nowrap; }
+
+  main { max-width: 1120px; margin: 0 auto; padding: 28px 24px 80px; }
+  .view { display: none; }
+  .view.active { display: block; }
+  .view-title { margin-bottom: 18px; }
+  .view-title p { margin: 4px 0 0; color: var(--muted); }
+
+  /* ---------- VIEW 1 导入 ---------- */
+  .import-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; }
+  .steps { list-style: none; padding: 0; margin: 12px 0 0; }
+  .steps li { padding: 10px 0; border-bottom: 1px dashed var(--border); display: flex; gap: 10px; align-items: center; color: var(--faint); }
+  .steps li .dot { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--border); flex: none; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
+  .steps li.doing { color: var(--text); }
+  .steps li.doing .dot { border-color: var(--accent); border-top-color: transparent; animation: spin .8s linear infinite; }
+  .steps li.done { color: var(--text); }
+  .steps li.done .dot { background: var(--strong); border-color: var(--strong); color: #fff; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---------- VIEW 2 矩阵 ---------- */
+  .insight { background: var(--accent-bg); color: #1f3f8f; border-radius: var(--radius); padding: 12px 16px; margin-bottom: 16px; }
+  .table-wrap { overflow-x: auto; }
+  table.mx { width: 100%; border-collapse: collapse; min-width: 760px; }
+  .mx th, .mx td { border-bottom: 1px solid var(--border); padding: 10px 8px; text-align: center; vertical-align: middle; }
+  .mx thead th { font-size: 13px; color: var(--muted); font-weight: 600; cursor: pointer; user-select: none; white-space: nowrap; }
+  .mx thead th.dir:hover { color: var(--text); }
+  .mx thead th .cnt { display: block; font-weight: 400; font-size: 11px; color: var(--faint); }
+  .mx th.left, .mx td.left { text-align: left; }
+  .mx td.item { line-height: 1.55; }
+  .mx tr.grp td { text-align: left; background: #faf9f7; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .mx .sel { background: var(--accent-bg); }
+  .mx thead th.sel { color: var(--accent); }
+  .mx tr.picked td.item { box-shadow: inset 3px 0 0 var(--accent); }
+  .score { display: inline-block; min-width: 38px; padding: 2px 8px; border-radius: 6px; font-size: 12px; cursor: pointer; position: relative; }
+  .s3 { background: var(--strong-bg); color: var(--strong); font-weight: 600; }
+  .s2 { background: var(--mid-bg); color: var(--muted); }
+  .s0 { color: var(--faint); }
+  .score.edited::after { content: ""; position: absolute; top: -2px; right: -2px; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
+  .mx-foot { margin-top: 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+  .legend { display: flex; gap: 14px; align-items: center; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+
+  /* ---------- VIEW 3 人设库 ---------- */
+  .persona-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  .persona { display: flex; flex-direction: column; gap: 10px; }
+  .persona .headline { font-size: 13px; color: var(--muted); }
+  .persona ul { margin: 0; padding-left: 18px; font-size: 13px; }
+  .persona ul li { margin: 3px 0; }
+  .gap { font-size: 13px; padding: 8px 12px; border-radius: 8px; }
+  .gap.ok { background: var(--strong-bg); color: var(--strong); }
+  .gap.warn { background: var(--warn-bg); color: var(--warn); }
+  .empty { text-align: center; padding: 48px 20px; color: var(--muted); }
+
+  /* ---------- VIEW 4 简历 ---------- */
+  .resume-grid { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .controls { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 76px; }
+  .controls label { font-size: 13px; font-weight: 600; display: block; margin-bottom: 6px; }
+  .jd-result { font-size: 13px; background: #faf9f7; border-radius: 8px; padding: 10px 12px; }
+  .paper { background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 44px 52px; min-height: 900px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .paper h1 { font-size: 24px; letter-spacing: 1px; }
+  .paper .contact { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .paper .intent { margin-top: 10px; font-size: 13px; }
+  .paper h4 { font-size: 13px; letter-spacing: 2px; color: var(--accent); margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
+  .paper .exp-head { display: flex; justify-content: space-between; font-weight: 600; margin-top: 10px; }
+  .paper .exp-head span:last-child { font-weight: 400; color: var(--muted); font-size: 13px; }
+  .paper ul { margin: 4px 0 0; padding-left: 18px; }
+  .paper li { margin: 4px 0; }
+  .paper .orig { display: none; font-size: 12px; color: var(--faint); margin-top: 2px; }
+  .paper.compare .orig { display: block; }
+  .fact { font-size: 11px; margin-left: 6px; padding: 0 6px; border-radius: 4px; white-space: nowrap; }
+  .fact.ok { background: var(--strong-bg); color: var(--strong); }
+  .fact.bad { background: #fde7e5; color: var(--danger); }
+  .paper .fact { display: none; }
+  .paper.compare .fact { display: inline; }
+
+  @media (max-width: 860px) {
+    .import-grid, .resume-grid { grid-template-columns: 1fr; }
+    .controls { position: static; }
+    .paper { padding: 28px 22px; }
+  }
+  /* 打印时只保留简历 */
+  @media print {
+    header, .controls, .view-title, .no-print { display: none !important; }
+    body, main { background: #fff; padding: 0; margin: 0; }
+    .view { display: none !important; }
+    #view-resume { display: block !important; }
+    .resume-grid { display: block; }
+    .paper { border: none; box-shadow: none; padding: 0; min-height: 0; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="head-inner">
+    <div class="logo">经历<span>人设</span>库</div>
+    <nav id="nav">
+      <button data-view="import"><span class="n">1</span>导入经历</button>
+      <button data-view="matrix"><span class="n">2</span>经历矩阵</button>
+      <button data-view="personas"><span class="n">3</span>人设库</button>
+      <button data-view="resume"><span class="n">4</span>生成简历</button>
+    </nav>
+    <span class="demo-badge">演示版 · 示例数据均为虚构</span>
+  </div>
+</header>
+
+<main>
+  <!-- ==================== VIEW 1 导入经历 ==================== -->
+  <section class="view" id="view-import">
+    <div class="view-title">
+      <h2>导入你的全部经历</h2>
+      <p>把简历或实习描述原样粘贴进来，AI 会把它拆成一条条工作内容，并给每条打标签、打分。</p>
+    </div>
+    <div class="import-grid">
+      <div class="card">
+        <label class="faint">经历原文（可直接修改，演示版会使用预设分析结果）</label>
+        <textarea id="raw" rows="14" style="margin-top:6px"></textarea>
+        <div class="row" style="margin-top:12px">
+          <button class="primary" id="btn-analyze">开始 AI 分析</button>
+          <span class="faint">演示版不会上传任何内容</span>
+        </div>
+      </div>
+      <div class="card">
+        <h3>AI 正在做什么</h3>
+        <ul class="steps" id="steps">
+          <li><span class="dot"></span>拆解经历：把每段描述拆成独立的工作条目</li>
+          <li><span class="dot"></span>打能力标签：EDM、SEO、竞品分析……</li>
+          <li><span class="dot"></span>对照岗位方向词典打匹配分</li>
+          <li><span class="dot"></span>写好每个方向的改写版本，并校验数字和事实</li>
+        </ul>
+        <div id="analyze-done" style="display:none;margin-top:16px">
+          <p id="analyze-summary" style="margin:0 0 10px"></p>
+          <button class="primary" data-go="matrix">查看我的经历矩阵 →</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 2 经历矩阵 ==================== -->
+  <section class="view" id="view-matrix">
+    <div class="view-title">
+      <h2>经历矩阵</h2>
+      <p>每一行是一条工作内容，每一列是一个岗位方向。点表头选择方向，再勾选要放进人设的条目。</p>
+    </div>
+    <div id="matrix-body"></div>
+  </section>
+
+  <!-- ==================== VIEW 3 人设库 ==================== -->
+  <section class="view" id="view-personas">
+    <div class="view-title row between">
+      <div>
+        <h2>人设库</h2>
+        <p>同一段经历，投不同方向时的不同讲法。人设可以换，事实不能改。</p>
+      </div>
+      <button data-go="matrix">+ 从矩阵新建人设</button>
+    </div>
+    <div id="persona-body"></div>
+  </section>
+
+  <!-- ==================== VIEW 4 生成简历 ==================== -->
+  <section class="view" id="view-resume">
+    <div class="view-title">
+      <h2>生成简历</h2>
+      <p>选一个人设，贴上目标 JD，得到一份针对这个岗位的简历。</p>
+    </div>
+    <div class="resume-grid">
+      <div class="card controls">
+        <div>
+          <label for="persona-select">使用哪个人设</label>
+          <select id="persona-select"></select>
+        </div>
+        <div>
+          <label for="jd">目标 JD（可选）</label>
+          <textarea id="jd" rows="8"></textarea>
+          <div class="row" style="margin-top:8px">
+            <button id="btn-jd">解析 JD</button>
+            <span class="faint">用关键词规则演示</span>
+          </div>
+          <div id="jd-result" class="jd-result" style="display:none;margin-top:10px"></div>
+        </div>
+        <label class="row" style="font-weight:400;gap:8px;cursor:pointer">
+          <input type="checkbox" id="compare"> 显示原文对照和事实校验
+        </label>
+        <button class="primary" onclick="window.print()">打印 / 存为 PDF</button>
+      </div>
+      <div class="paper" id="paper"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ============================================================
+   DATA：所有示例数据。改人物、经历、岗位方向，只改这里。
+   - scores：0 = 不相关，2 = 中，3 = 强
+   - rewrites：每个方向的改写版本；没写的方向会用原文
+   ============================================================ */
+const DATA = {
+  profile: {
+    name: "林小夏",
+    contact: "demo@example.com · 138-0000-0000",
+    education: "示例大学 · 市场营销 本科 · 2027 届"
+  },
+
+  // 岗位方向词典：矩阵的列。keywords 用于解析 JD，headline 是人设的默认一句话定位
+  directions: [
+    { id: "mkt", name: "营销", keywords: ["营销", "品牌", "推广", "传播", "EDM", "投放", "素材", "marketing"],
+      headline: "能把内容和数据结合起来做营销的新人" },
+    { id: "gtm", name: "GTM", keywords: ["上市", "GTM", "go-to-market", "竞品", "定价", "发布", "海外", "定位", "市场进入"],
+      headline: "懂竞品、能把新功能推到目标用户面前的 GTM 新人" },
+    { id: "ops", name: "运营", keywords: ["运营", "活动", "SOP", "排期", "流程", "社群", "执行"],
+      headline: "能搭流程、做复盘、把活动跑稳的运营新人" },
+    { id: "growth", name: "增长", keywords: ["增长", "转化", "留存", "复购", "A/B", "数据分析", "漏斗", "召回", "获客"],
+      headline: "用数据找问题、用实验做增长的新人" },
+    { id: "content", name: "内容", keywords: ["内容", "SEO", "文章", "写作", "blog", "文案", "AIGC", "选题"],
+      headline: "能从 0 到 1 搭内容阵地的内容新人" }
+  ],
+
+  // 用户导入的原文（演示用）
+  rawText:
+`【星云智能（虚构）· AI 营销实习生 · 2026.06 – 至今】
+平时主要负责 EDM，搭了一套自动化流程，按用户生命周期分了 4 个群组发，打开率从 21% 提到了 25%。
+官网 blog 是我从 0 到 1 搭起来的，3 个月写了 32 篇 SEO 文章，自然流量涨了 3 倍。
+还帮忙调研了 12 家竞品的定位和定价，参与了新功能上市方案和发布节奏。
+另外用 AI 工具批量做 5 个语种的广告素材，素材从 5 天出一版缩短到 1 天。
+
+【青柚优选（虚构）· 电商运营实习生 · 2026.01 – 2026.05】
+负责 3 场大促的排期和执行，复盘后写了活动 SOP，活动 GMV 环比提升 15%。
+搭了一个用户分层看板，找出高流失人群，推动了召回策略，30 天复购率提升了 4 个百分点。`,
+
+  // AI 分析后的结果（演示用预设）
+  experiences: [
+    {
+      id: "x1", company: "星云智能（虚构）", role: "AI 营销实习生", period: "2026.06 – 至今",
+      items: [
+        { id: "e1", text: "搭建 EDM 自动化流程，按用户生命周期分 4 个群组发送，打开率从 21% 提升到 25%",
+          tags: ["EDM", "用户分群", "A/B 测试", "营销自动化"],
+          scores: { mkt: 3, gtm: 2, ops: 3, growth: 2, content: 0 },
+          rewrites: {
+            mkt: "主导 EDM 生命周期营销，按 4 个用户群定制内容与发送节奏，打开率从 21% 提升至 25%",
+            gtm: "为新功能上线设计分群触达方案，按 4 个用户群分批推送，打开率从 21% 提升至 25%",
+            ops: "搭建 EDM 自动化发送流程，按 4 个用户群配置触发规则，打开率从 21% 提升至 25%",
+            growth: "通过 A/B 测试迭代 EDM 标题与发送时间，4 个分群的打开率从 21% 提升至 25%"
+          } },
+        { id: "e2", text: "从 0 到 1 搭建官网 blog，3 个月产出 32 篇 SEO 文章，自然流量增长 3 倍",
+          tags: ["SEO", "内容策略", "0→1"],
+          scores: { mkt: 3, gtm: 2, ops: 2, growth: 2, content: 3 },
+          rewrites: {
+            mkt: "从 0 到 1 搭建官网 blog 内容营销阵地，3 个月产出 32 篇 SEO 文章，自然流量增长 3 倍",
+            gtm: "搭建产品官网 blog，围绕目标客群痛点产出 32 篇文章支撑获客，自然流量增长 3 倍",
+            ops: "从 0 到 1 建立 blog 选题、撰写、发布流程，3 个月稳定产出 32 篇，自然流量增长 3 倍",
+            growth: "以 SEO 为获客渠道，3 个月产出 32 篇关键词文章，带动自然流量增长 3 倍",
+            content: "独立策划并撰写官网 blog，3 个月产出 32 篇 SEO 文章，自然流量增长 3 倍"
+          } },
+        { id: "e3", text: "调研 12 家竞品的定位与定价，参与新功能上市方案与发布节奏制定",
+          tags: ["竞品分析", "上市规划", "定价"],
+          scores: { mkt: 2, gtm: 3, ops: 0, growth: 0, content: 0 },
+          rewrites: {
+            mkt: "调研 12 家竞品的定位与定价，提炼差异化卖点，参与新功能发布传播方案",
+            gtm: "完成 12 家竞品定位与定价分析，参与制定新功能上市策略与发布节奏"
+          } },
+        { id: "e4", text: "用 AI 工具批量生成 5 个语种的广告素材，素材产出周期从 5 天缩短到 1 天",
+          tags: ["AIGC", "本地化", "广告素材"],
+          scores: { mkt: 3, gtm: 2, ops: 0, growth: 0, content: 3 },
+          rewrites: {
+            mkt: "用 AI 工具批量生产 5 个语种的广告素材，素材产出周期从 5 天缩短至 1 天",
+            gtm: "支持海外市场上线，用 AI 工具产出 5 个语种的本地化素材，周期从 5 天缩短至 1 天",
+            content: "运用 AIGC 工具搭建多语种内容生产流程，覆盖 5 个语种，周期从 5 天缩短至 1 天"
+          } }
+      ]
+    },
+    {
+      id: "x2", company: "青柚优选（虚构）", role: "电商运营实习生", period: "2026.01 – 2026.05",
+      items: [
+        { id: "e5", text: "负责 3 场大促活动排期与执行，复盘后输出 SOP，活动 GMV 环比提升 15%",
+          tags: ["活动运营", "数据复盘", "SOP"],
+          scores: { mkt: 2, gtm: 0, ops: 3, growth: 2, content: 0 },
+          rewrites: {
+            mkt: "参与 3 场大促营销活动的策划与执行，活动 GMV 环比提升 15%",
+            ops: "负责 3 场大促活动排期、执行与复盘，沉淀活动 SOP，GMV 环比提升 15%",
+            growth: "复盘 3 场大促活动数据，找出转化瓶颈并优化，活动 GMV 环比提升 15%"
+          } },
+        { id: "e6", text: "搭建用户分层看板，定位高流失人群并推动召回策略，30 天复购率提升 4 个百分点",
+          tags: ["数据分析", "用户分层", "召回"],
+          scores: { mkt: 0, gtm: 2, ops: 2, growth: 3, content: 0 },
+          rewrites: {
+            gtm: "搭建用户分层看板，识别高价值与高流失客群，为市场策略提供依据，30 天复购率提升 4 个百分点",
+            ops: "搭建用户分层看板，定位高流失人群并推动召回运营，30 天复购率提升 4 个百分点",
+            growth: "搭建用户分层模型，定位高流失人群并设计召回策略，30 天复购率提升 4 个百分点"
+          } }
+      ]
+    }
+  ],
+
+  // 预置的两个人设
+  seedPersonas: [
+    { id: "p1", name: "内容营销人设", direction: "mkt",
+      headline: "能从 0 到 1 搭内容阵地、用数据驱动迭代的内容营销新人", itemIds: ["e2", "e4", "e1"] },
+    { id: "p2", name: "GTM 人设", direction: "gtm",
+      headline: "懂竞品、能把新功能推到目标用户面前的 GTM 新人", itemIds: ["e3", "e1", "e2"] }
+  ],
+
+  // 简历页默认填入的示例 JD
+  sampleJD:
+`【海外 GTM 实习生】（示例 JD）
+职责：
+1. 参与 AI 产品新功能的海外上市规划与发布节奏；
+2. 完成竞品与定价调研，输出市场定位建议；
+3. 通过 EDM、内容等渠道触达目标用户，跟踪转化数据。
+要求：有营销或 SaaS 产品相关实习经历，熟悉数据分析者优先。`
+};
+
+/* ============================================================
+   状态与本地存储
+   ============================================================ */
+const LS = "persona-demo-v1";
+const saved = JSON.parse(localStorage.getItem(LS) || "null") || {};
+const state = {
+  view: "import",
+  analyzed: !!saved.analyzed,
+  personas: saved.personas || JSON.parse(JSON.stringify(DATA.seedPersonas)),
+  overrides: saved.overrides || {},   // 用户手动改过的分数 { "e1:mkt": 2 }
+  dir: null,                          // 矩阵里选中的方向
+  picked: new Set(),                  // 矩阵里勾选的条目
+  resumePersona: null
+};
+function persist() {
+  localStorage.setItem(LS, JSON.stringify({ analyzed: state.analyzed, personas: state.personas, overrides: state.overrides }));
+}
+
+/* ---------- 工具函数 ---------- */
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const allItems = () => DATA.experiences.flatMap((x) => x.items.map((it) => ({ ...it, exp: x })));
+const itemById = (id) => allItems().find((it) => it.id === id);
+const dirById = (id) => DATA.directions.find((d) => d.id === id);
+const scoreOf = (it, d) => (state.overrides[it.id + ":" + d] ?? it.scores[d] ?? 0);
+const rewriteOf = (it, d) => (it.rewrites && it.rewrites[d]) || it.text;
+// 事实校验：改写里出现的每个数字，都必须在原文里出现过
+const nums = (s) => s.match(/\d+(\.\d+)?%?/g) || [];
+const factOK = (orig, rw) => { const o = nums(orig); return nums(rw).every((n) => o.includes(n)); };
+
+/* ============================================================
+   页面切换
+   ============================================================ */
+function show(view) {
+  state.view = view;
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + view));
+  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+  if (view === "matrix") renderMatrix();
+  if (view === "personas") renderPersonas();
+  if (view === "resume") renderResume();
+  window.scrollTo(0, 0);
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-view],[data-go]");
+  if (b) show(b.dataset.view || b.dataset.go);
+});
+
+/* ============================================================
+   VIEW 1 导入经历（模拟 AI 分析）
+   ============================================================ */
+$("#raw").value = DATA.rawText;
+$("#btn-analyze").addEventListener("click", () => {
+  const steps = [...document.querySelectorAll("#steps li")];
+  steps.forEach((li) => { li.className = ""; li.querySelector(".dot").textContent = ""; });
+  $("#analyze-done").style.display = "none";
+  $("#btn-analyze").textContent = "分析中…";
+  let i = 0;
+  const tick = () => {
+    if (i > 0) { steps[i - 1].className = "done"; steps[i - 1].querySelector(".dot").textContent = "✓"; }
+    if (i < steps.length) { steps[i].className = "doing"; i++; setTimeout(tick, 700); return; }
+    state.analyzed = true; persist();
+    const items = allItems();
+    const tagCount = new Set(items.flatMap((it) => it.tags)).size;
+    $("#analyze-summary").textContent = `拆出 ${DATA.experiences.length} 段经历、${items.length} 条工作内容，打了 ${tagCount} 个能力标签。`;
+    $("#analyze-done").style.display = "block";
+    $("#btn-analyze").textContent = "重新分析";
+  };
+  tick();
+});
+
+/* ============================================================
+   VIEW 2 经历矩阵
+   ============================================================ */
+function renderMatrix() {
+  const body = $("#matrix-body");
+  if (!state.analyzed) {
+    body.innerHTML = `<div class="card empty"><h3>还没有经历</h3><p>先导入经历，AI 会帮你生成矩阵。</p>
+      <div class="row" style="justify-content:center"><button class="primary" data-go="import">去导入经历</button>
+      <button id="use-sample">直接用示例数据</button></div></div>`;
+    $("#use-sample").onclick = () => { state.analyzed = true; persist(); renderMatrix(); };
+    return;
+  }
+  const items = allItems();
+  const strongCount = (d) => items.filter((it) => scoreOf(it, d) === 3).length;
+  const fit = DATA.directions.filter((d) => strongCount(d.id) >= 2);
+
+  let html = `<div class="insight">你的经历在 <b>${fit.map((d) => esc(d.name)).join("、") || "—"}</b> ${fit.length} 个方向上都有 2 条以上强匹配，可以分别建人设。</div>`;
+  html += `<div class="card"><div class="table-wrap"><table class="mx"><thead><tr>
+    <th style="width:36px"></th><th class="left" style="width:44%;cursor:default">工作内容</th>`;
+  DATA.directions.forEach((d) => {
+    html += `<th class="dir ${state.dir === d.id ? "sel" : ""}" data-dir="${d.id}">${esc(d.name)}<span class="cnt">${strongCount(d.id)} 条强</span></th>`;
+  });
+  html += `</tr></thead><tbody>`;
+  DATA.experiences.forEach((x) => {
+    html += `<tr class="grp"><td colspan="${DATA.directions.length + 2}">${esc(x.company)} · ${esc(x.role)} · ${esc(x.period)}</td></tr>`;
+    x.items.forEach((it) => {
+      const picked = state.picked.has(it.id);
+      html += `<tr class="${picked ? "picked" : ""}"><td><input type="checkbox" data-pick="${it.id}" ${picked ? "checked" : ""} aria-label="勾选这条"></td>
+        <td class="left item">${esc(it.text)}<div>${it.tags.map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</div></td>`;
+      DATA.directions.forEach((d) => {
+        const s = scoreOf(it, d.id);
+        const edited = (it.id + ":" + d.id) in state.overrides;
+        html += `<td class="${state.dir === d.id ? "sel" : ""}"><span class="score s${s} ${edited ? "edited" : ""}" data-cell="${it.id}:${d.id}" title="点击修改分数">${s === 3 ? "强" : s === 2 ? "中" : "—"}</span></td>`;
+      });
+      html += `</tr>`;
+    });
+  });
+  html += `</tbody></table></div>
+    <div class="mx-foot">
+      <div class="legend"><span><span class="score s3">强</span> 可以作为主打</span><span><span class="score s2">中</span> 可以作为补充</span>
+        <span><span class="score s0">—</span> 不相关</span><span>点分数可以手动修改，改过的会带橙点，以你的判断为准</span></div>
+    </div>
+    <div class="mx-foot no-print" style="border-top:1px solid var(--border);padding-top:14px">
+      <div class="muted">${state.dir ? `方向：<b>${esc(dirById(state.dir).name)}</b> · 已选 ${state.picked.size} 条` : "先点表头选一个岗位方向，会自动勾选强匹配的条目"}</div>
+      <div class="row">
+        <input type="text" id="persona-name" placeholder="人设名称，比如：内容营销人设" style="width:240px" value="${state.dir ? esc(dirById(state.dir).name) + "人设" : ""}">
+        <button class="primary" id="btn-save-persona">存为人设</button>
+      </div>
+    </div>
+    <div id="save-error" class="error" style="text-align:right;margin-top:6px"></div></div>`;
+  body.innerHTML = html;
+
+  body.querySelectorAll("th[data-dir]").forEach((th) => th.onclick = () => {
+    state.dir = th.dataset.dir;
+    state.picked = new Set(items.filter((it) => scoreOf(it, state.dir) === 3).map((it) => it.id));
+    renderMatrix();
+  });
+  body.querySelectorAll("[data-pick]").forEach((cb) => cb.onchange = () => {
+    cb.checked ? state.picked.add(cb.dataset.pick) : state.picked.delete(cb.dataset.pick);
+    renderMatrix();
+  });
+  body.querySelectorAll("[data-cell]").forEach((el) => el.onclick = () => {
+    const key = el.dataset.cell; const [id, d] = key.split(":");
+    const cur = scoreOf(itemById(id), d);
+    state.overrides[key] = cur === 3 ? 2 : cur === 2 ? 0 : 3;
+    persist(); renderMatrix();
+  });
+  $("#btn-save-persona").onclick = () => {
+    const name = $("#persona-name").value.trim();
+    if (!state.dir) return ($("#save-error").textContent = "先点表头选一个岗位方向");
+    if (state.picked.size === 0) return ($("#save-error").textContent = "至少勾选 1 条工作内容");
+    if (!name) return ($("#save-error").textContent = "给这个人设起个名字");
+    const ids = [...state.picked].sort((a, b) => scoreOf(itemById(b), state.dir) - scoreOf(itemById(a), state.dir));
+    state.personas.push({ id: "p" + Date.now(), name, direction: state.dir, headline: dirById(state.dir).headline, itemIds: ids });
+    persist();
+    state.dir = null; state.picked = new Set();
+    show("personas");
+  };
+}
+
+/* ============================================================
+   VIEW 3 人设库
+   ============================================================ */
+function gapOf(p) {
+  const strong = p.itemIds.filter((id) => itemById(id) && scoreOf(itemById(id), p.direction) === 3).length;
+  const dname = dirById(p.direction).name;
+  if (strong >= 2) return { ok: true, text: `${strong} 条强匹配，可以直接投${dname}方向` };
+  return { ok: false, text: `强匹配只有 ${strong} 条：${dname}方向的经历还偏薄，建议下一段实习补一段完整的${dname}项目` };
+}
+function renderPersonas() {
+  const body = $("#persona-body");
+  if (!state.personas.length) {
+    body.innerHTML = `<div class="card empty"><h3>还没有人设</h3><p>去经历矩阵选一个岗位方向，存成你的第一个人设。</p><button class="primary" data-go="matrix">去经历矩阵</button></div>`;
+    return;
+  }
+  body.innerHTML = `<div class="persona-grid">` + state.personas.map((p) => {
+    const g = gapOf(p);
+    return `<div class="card persona">
+      <div class="row between"><h3>${esc(p.name)}</h3><span class="chip accent">${esc(dirById(p.direction).name)}</span></div>
+      <div class="headline">${esc(p.headline)}</div>
+      <ul>${p.itemIds.map((id) => itemById(id)).filter(Boolean).map((it) => `<li>${esc(rewriteOf(it, p.direction))}</li>`).join("")}</ul>
+      <div class="gap ${g.ok ? "ok" : "warn"}">${esc(g.text)}</div>
+      <div class="row between"><button class="primary" data-resume="${p.id}">用这个人设生成简历</button><button class="link" data-del="${p.id}" style="color:var(--danger)">删除</button></div>
+    </div>`;
+  }).join("") + `</div>
+  <p class="faint" style="margin-top:20px">人设保存在这台设备的浏览器里。<button class="link" id="reset">恢复演示初始数据</button></p>`;
+  body.querySelectorAll("[data-resume]").forEach((b) => b.onclick = () => { state.resumePersona = b.dataset.resume; show("resume"); });
+  body.querySelectorAll("[data-del]").forEach((b) => b.onclick = () => {
+    state.personas = state.personas.filter((p) => p.id !== b.dataset.del); persist(); renderPersonas();
+  });
+  $("#reset").onclick = () => { localStorage.removeItem(LS); location.reload(); };
+}
+
+/* ============================================================
+   VIEW 4 生成简历
+   ============================================================ */
+$("#jd").value = DATA.sampleJD;
+$("#compare").onchange = (e) => $("#paper").classList.toggle("compare", e.target.checked);
+$("#persona-select").onchange = (e) => { state.resumePersona = e.target.value; renderResume(); };
+
+// JD 解析（演示：关键词规则。正式版这里接模型）
+$("#btn-jd").onclick = () => {
+  const jd = $("#jd").value.toLowerCase();
+  const box = $("#jd-result");
+  box.style.display = "block";
+  if (!jd.trim()) { box.innerHTML = `<span class="error">先贴一段 JD</span>`; return; }
+  const ranked = DATA.directions.map((d) => ({ d, hits: d.keywords.filter((k) => jd.includes(k.toLowerCase())) }))
+    .sort((a, b) => b.hits.length - a.hits.length);
+  const top = ranked[0];
+  const tags = [...new Set(allItems().flatMap((it) => it.tags))].filter((t) => jd.includes(t.toLowerCase()));
+  const match = state.personas.find((p) => p.direction === top.d.id);
+  box.innerHTML = `<div>判断方向：<b>${esc(top.d.name)}</b>（${ranked.filter((r) => r.hits.length).map((r) => esc(r.d.name) + " " + r.hits.length).join(" · ")}）</div>
+    <div style="margin-top:6px">JD 关键词：${top.hits.map((h) => `<span class="chip accent">${esc(h)}</span>`).join("") || "—"}</div>
+    <div style="margin-top:6px">你的经历命中：${tags.map((t) => `<span class="chip ok">${esc(t)}</span>`).join("") || "<span class='muted'>暂无</span>"}</div>
+    <div style="margin-top:8px">${match
+      ? `最接近的人设：<b>${esc(match.name)}</b> ${match.id !== state.resumePersona ? `<button class="link" id="switch-p">切换过去</button>` : "（当前正在用）"}`
+      : `还没有${esc(top.d.name)}方向的人设，<button class="link" data-go="matrix">去矩阵新建</button>`}</div>`;
+  const sw = $("#switch-p");
+  if (sw) sw.onclick = () => { state.resumePersona = match.id; renderResume(); $("#btn-jd").click(); };
+};
+
+function renderResume() {
+  const sel = $("#persona-select");
+  if (!state.personas.length) {
+    sel.innerHTML = ""; $("#paper").innerHTML = `<div class="empty">还没有人设。<button class="link" data-go="matrix">去经历矩阵新建一个</button></div>`;
+    return;
+  }
+  if (!state.personas.find((p) => p.id === state.resumePersona)) state.resumePersona = state.personas[0].id;
+  sel.innerHTML = state.personas.map((p) => `<option value="${p.id}" ${p.id === state.resumePersona ? "selected" : ""}>${esc(p.name)}（${esc(dirById(p.direction).name)}）</option>`).join("");
+  const p = state.personas.find((x) => x.id === state.resumePersona);
+  const chosen = p.itemIds.map(itemById).filter(Boolean);
+  const pr = DATA.profile;
+
+  let html = `<h1>${esc(pr.name)}</h1>
+    <div class="contact">${esc(pr.contact)}</div>
+    <div class="intent">求职方向：${esc(dirById(p.direction).name)} · ${esc(p.headline)}</div>
+    <h4>教育经历</h4><div>${esc(pr.education)}</div>
+    <h4>实习经历</h4>`;
+  DATA.experiences.forEach((x) => {
+    const its = chosen.filter((it) => it.exp.id === x.id);
+    if (!its.length) return;
+    html += `<div class="exp-head"><span>${esc(x.company)} · ${esc(x.role)}</span><span>${esc(x.period)}</span></div><ul>`;
+    its.forEach((it) => {
+      const rw = rewriteOf(it, p.direction);
+      const ok = factOK(it.text, rw);
+      html += `<li>${esc(rw)}<span class="fact ${ok ? "ok" : "bad"}">${ok ? "数字与原文一致" : "出现原文没有的数字"}</span>
+        <div class="orig">原文：${esc(it.text)}</div></li>`;
+    });
+    html += `</ul>`;
+  });
+  html += `<h4>技能</h4><div>${[...new Set(chosen.flatMap((it) => it.tags))].map(esc).join(" · ")}</div>`;
+  $("#paper").innerHTML = html;
+  $("#paper").classList.toggle("compare", $("#compare").checked);
+}
+
+/* ---------- 启动 ---------- */
+show(state.analyzed ? "matrix" : "import");
+</script>
+</body>
+</html>
